@@ -20,8 +20,8 @@
 # Checks that a change keeps the API wire format: the tests of the base commit record every exchange, and the
 # recording is replayed against the changed code. A mismatch is a breaking change for API integrations.
 #
-# It costs a test suite run on the base and is therefore no default pull request check: it runs once a night
-# on the changes of the last day, on a pull request carrying the label below, and by hand between any two refs.
+# It runs on every pull request, once a night on the changes of the last day, and by hand between any two refs.
+# A module is only checked when the change reaches its code.
 
 name: Perform Wire Regression Tests
 
@@ -29,7 +29,10 @@ on:
   schedule:
     - cron: "40 3 * * *"
   pull_request:
-    types: [labeled, synchronize, reopened]
+    paths-ignore:
+      - "docs/**"
+      - "charts/**"
+      - "**/*.md"
   workflow_dispatch:
     inputs:
       base:
@@ -42,12 +45,6 @@ on:
 
 jobs:
   replay:
-    # On a pull request only with the label, and not again when another label is added
-    if: >-
-      github.event_name != 'pull_request' ||
-      (contains(github.event.pull_request.labels.*.name, 'wire-regression') &&
-       (github.event.action != 'labeled' || github.event.label.name == 'wire-regression'))
-    # On the job, so that a skipped run does not cancel a running one
     concurrency:
       group: ${{ github.workflow }}-${{ matrix.module }}-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
@@ -66,6 +63,7 @@ jobs:
       - name: Resolve commits
         id: commits
         env:
+          MODULE: ${{ matrix.module }}
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           INPUT_BASE: ${{ inputs.base }}
@@ -83,10 +81,18 @@ jobs:
           echo "Recording on $base, replaying on $head"
           echo "base=$base" >> "$GITHUB_OUTPUT"
           echo "head=$head" >> "$GITHUB_OUTPUT"
-          if [ "$base" = "$head" ]; then echo "unchanged=true" >> "$GITHUB_OUTPUT"; fi
+          # Every module depends on the common modules and, through the common test module, on all API modules
+          reaching="^($MODULE|bpdm-common|bpdm-common-test|bpdm-gate-api|bpdm-orchestrator-api|bpdm-pool-api)/|^pom\.xml$|^\.github/workflows/app-test-wire-regression\.yaml$"
+          if [ "$base" = "$head" ]; then
+            echo "::notice::Base and head are the same commit, nothing to replay"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          elif ! git diff --name-only "$base" "$head" | grep -qE "$reaching"; then
+            echo "::notice::No change reaches $MODULE, nothing to replay"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up JDK 21
-        if: steps.commits.outputs.unchanged != 'true'
+        if: steps.commits.outputs.skip != 'true'
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad  #v6.1.0
         with:
           java-version: '21'
@@ -94,7 +100,7 @@ jobs:
           cache: maven
 
       - name: Record the wire on the base
-        if: steps.commits.outputs.unchanged != 'true'
+        if: steps.commits.outputs.skip != 'true'
         env:
           MODULE: ${{ matrix.module }}
           BASE: ${{ steps.commits.outputs.base }}
@@ -111,7 +117,7 @@ jobs:
           echo "Recorded $count cassettes"
 
       - name: Replay the wire on the head
-        if: steps.commits.outputs.unchanged != 'true'
+        if: steps.commits.outputs.skip != 'true'
         env:
           MODULE: ${{ matrix.module }}
           HEAD: ${{ steps.commits.outputs.head }}
