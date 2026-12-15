@@ -31,6 +31,7 @@
     * [EDC Version 0.11](#edc-version-011)
     * [Golden Record Process for IsManagedBy Relations](#golden-record-process-for-ismanagedby-relations)
     * [Business Partner Identifier Amount Limit](#business-partner-identifier-amount-limit)
+  * [NOTICE](#notice)
 <!-- TOC -->
 
 
@@ -249,3 +250,17 @@ This release introduces a limit of 100 identifiers for a golden record.
 If for whatever reason your golden record Pool contains a business partner with over 100 identifiers it is recommended to reduce that number to avoid unintended behaviour.
 Sharing members can still upload business partners with more than 100 identifiers in their Gates.
 However, the Pool will not accept such business partners (unless adjusted inside the refinement process).
+
+## NOTICE
+
+This work is licensed under the [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0).
+
+- SPDX-License-Identifier: Apache-2.0
+- SPDX-FileCopyrightText: 2023 ZF Friedrichshafen AG
+- SPDX-FileCopyrightText: 2023 SAP SE
+- SPDX-FileCopyrightText: 2023 Bayerische Motoren Werke Aktiengesellschaft (BMW AG)
+- SPDX-FileCopyrightText: 2023 Mercedes Benz Group
+- SPDX-FileCopyrightText: 2023 Robert Bosch GmbH
+- SPDX-FileCopyrightText: 2023 Schaeffler AG
+- SPDX-FileCopyrightText: 2023 Contributors to the Eclipse Foundation
+- Source URL: https://github.com/eclipse-tractusx/bpdm
